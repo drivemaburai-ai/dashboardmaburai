@@ -442,7 +442,12 @@
 
     function processData(rawDbRows, rawFinRows, rawOpeningRows = [], rawTransactionRows = []) {
       financeData.opening = rawOpeningRows || [];
-      financeData.transactions = (rawTransactionRows || []).filter(r => r && r.Tanggal && r.Nama_Kas && (r.Pemasukan || r.Pengeluaran || r.Saldo_Berjalan !== null));
+      financeData.transactions = (rawTransactionRows || []).filter(r =>
+        r && r.Tanggal && r.Nama_Kas &&
+        (r.Pemasukan !== '' && r.Pemasukan !== null && r.Pemasukan !== undefined ||
+         r.Pengeluaran !== '' && r.Pengeluaran !== null && r.Pengeluaran !== undefined ||
+         r.Saldo_Berjalan !== '' && r.Saldo_Berjalan !== null && r.Saldo_Berjalan !== undefined)
+      );
       const database = rawDbRows.map(row => ({
         no: String(row.No || ''),
         nama: String(row.Nama || ''),
@@ -929,9 +934,13 @@
         aliases.includes(normalizeCashName(row.Nama_Kas))
       ).map(row => ({
         date: normalizeTransactionDate(row.Tanggal),
-        income: Number(row.Pemasukan) || 0,
-        expense: Number(row.Pengeluaran) || 0,
-        balance: row.Saldo_Berjalan === null || row.Saldo_Berjalan === '' ? null : Number(row.Saldo_Berjalan),
+        // Gunakan parser angka yang sama dengan sheet Keuangan.
+        // Number("1.500.000") menghasilkan NaN, sehingga pemasukan sebelumnya
+        // bisa terbaca 0 jika Apps Script mengirim angka dalam format Indonesia.
+        income: parseNumber(row.Pemasukan),
+        expense: parseNumber(row.Pengeluaran),
+        balance: row.Saldo_Berjalan === null || row.Saldo_Berjalan === undefined || row.Saldo_Berjalan === ''
+          ? null : parseNumber(row.Saldo_Berjalan),
         description: String(row.Keterangan || '')
       })).filter(row => /^\d{4}-\d{2}-\d{2}$/.test(row.date))
         .sort((a, b) => a.date.localeCompare(b.date));
@@ -968,9 +977,10 @@
       const opening = financeData.opening.find(row =>
         openingNames.includes(normalizeCashName(row.Nama_Kas))
       );
+      const openingAmount = parseNumber(opening && opening.Saldo_Awal);
       const lastBalance = rows.length && rows[rows.length - 1].balance !== null
         ? rows[rows.length - 1].balance
-        : (Number(opening && opening.Saldo_Awal) || 0) + totalIncome - totalExpense;
+        : openingAmount + totalIncome - totalExpense;
 
       document.getElementById('trend-income').textContent = formatCurrency(totalIncome);
       document.getElementById('trend-expense').textContent = formatCurrency(totalExpense);
@@ -978,7 +988,7 @@
 
       const period = document.getElementById('trend-period').value;
       const buckets = {};
-      const openingBalance = Number(opening && opening.Saldo_Awal) || 0;
+      const openingBalance = openingAmount;
       rows.forEach(row => {
         let key = row.date;
         if (period === 'month') key = row.date.slice(0, 7);
