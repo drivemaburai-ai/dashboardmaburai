@@ -260,6 +260,7 @@
             <div class="rounded-xl p-3" style="background: var(--bg-secondary);">
               <p class="text-[10px] uppercase tracking-wide" style="color: var(--text-secondary);">Total Pemasukan</p>
               <p id="trend-income" class="text-base md:text-lg font-extrabold text-emerald-500 mt-1">Rp0</p>
+              <p id="trend-income-note" class="text-[10px] mt-1 hidden" style="color: var(--text-secondary);"></p>
             </div>
             <div class="rounded-xl p-3" style="background: var(--bg-secondary);">
               <p class="text-[10px] uppercase tracking-wide" style="color: var(--text-secondary);">Total Pengeluaran</p>
@@ -982,7 +983,19 @@
         ? rows[rows.length - 1].balance
         : openingAmount + totalIncome - totalExpense;
 
-      document.getElementById('trend-income').textContent = formatCurrency(totalIncome);
+      // Total Pemasukan = saldo awal + pemasukan transaksi, sehingga konsisten dengan
+      // rumus sheet Keuangan (Saldo = Kredit - Debit) dan dengan Saldo Terakhir.
+      // Sebelumnya hanya pemasukan transaksi yang dijumlahkan, sehingga saldo awal
+      // (mis. Rp 46.690.000 pada Kas Masjid Maburai) tidak ikut terhitung.
+      const totalIncomeWithOpening = openingAmount + totalIncome;
+      document.getElementById('trend-income').textContent = formatCurrency(totalIncomeWithOpening);
+      const incomeNote = document.getElementById('trend-income-note');
+      if (openingAmount > 0) {
+        incomeNote.textContent = 'Termasuk saldo awal ' + formatCurrency(openingAmount);
+        incomeNote.classList.remove('hidden');
+      } else {
+        incomeNote.classList.add('hidden');
+      }
       document.getElementById('trend-expense').textContent = formatCurrency(totalExpense);
       document.getElementById('trend-balance').textContent = formatCurrency(lastBalance);
 
